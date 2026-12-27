@@ -2673,14 +2673,22 @@ pub trait Reporter {
     fn abort_report(&mut self) -> Result<(), Error<'static>>;
 }
 
+/// The general callback baton, which Subversion passes to all callbacks that do
+/// not have a baton of their own.
+#[derive(Default)]
+struct CallbackBaton {
+    cancel_func: Option<Box<dyn Fn() -> Result<(), Error<'static>>>>,
+    client_string_func: Option<Box<dyn Fn() -> Result<String, Error<'static>>>>,
+}
+
 /// RA callbacks with RAII cleanup
 pub struct Callbacks {
     ptr: *mut subversion_sys::svn_ra_callbacks2_t,
     _pool: apr::Pool<'static>,
     // Keep auth_baton alive for the lifetime of the callbacks, pinned to ensure stable address
     auth_baton: Option<std::pin::Pin<Box<crate::auth::AuthBaton>>>,
-    // Keep cancel_func alive for the lifetime of the callbacks
-    cancel_func: Option<Box<Box<dyn Fn() -> Result<(), Error<'static>>>>>,
+    // Boxed since Subversion keeps a pointer to it
+    baton: Box<CallbackBaton>,
     // Keep progress_func alive for the lifetime of the callbacks
     progress_func: Option<Box<Box<dyn Fn(i64, i64)>>>,
     _phantom: PhantomData<*mut ()>,
@@ -2711,7 +2719,7 @@ impl Callbacks {
             ptr: callbacks,
             _pool: pool,
             auth_baton: None,
-            cancel_func: None,
+            baton: Box::default(),
             progress_func: None,
             _phantom: PhantomData,
         })
@@ -2748,13 +2756,25 @@ impl Callbacks {
         &mut self,
         cancel_func: impl Fn() -> Result<(), Error<'static>> + 'static,
     ) {
-        let boxed: Box<Box<dyn Fn() -> Result<(), Error<'static>>>> =
-            Box::new(Box::new(cancel_func));
+        self.baton.cancel_func = Some(Box::new(cancel_func));
         unsafe {
-            (*self.ptr).cancel_func = Some(crate::wrap_cancel_func);
+            (*self.ptr).cancel_func = Some(wrap_cancel_func);
         }
-        // Store the callback to keep it alive
-        self.cancel_func = Some(boxed);
+    }
+
+    /// Sets the callback that customizes the client name.
+    ///
+    /// Subversion appends the returned string to the name that it reports to
+    /// the server, such as in the `User-Agent` header for HTTP. It is called
+    /// when a session is opened.
+    pub fn set_client_string_func(
+        &mut self,
+        client_string_func: impl Fn() -> Result<String, Error<'static>> + 'static,
+    ) {
+        self.baton.client_string_func = Some(Box::new(client_string_func));
+        unsafe {
+            (*self.ptr).get_client_string = Some(wrap_client_string_func);
+        }
     }
 
     /// Sets the progress notification callback for the RA session.
@@ -2775,19 +2795,46 @@ impl Callbacks {
     }
 
     /// Get the callback baton pointer for use with svn_ra_open.
-    /// This returns the cancel_func baton if set, otherwise null.
-    fn get_callback_baton(&self) -> *mut std::ffi::c_void {
-        self.cancel_func
-            .as_ref()
-            .map(|b| {
-                b.as_ref() as *const Box<dyn Fn() -> Result<(), Error<'static>>>
-                    as *mut std::ffi::c_void
-            })
-            .unwrap_or(std::ptr::null_mut())
+    fn get_callback_baton(&mut self) -> *mut std::ffi::c_void {
+        &mut *self.baton as *mut CallbackBaton as *mut std::ffi::c_void
     }
 
     fn as_mut_ptr(&mut self) -> *mut subversion_sys::svn_ra_callbacks2_t {
         self.ptr
+    }
+}
+
+/// Wrapper for cancellation callbacks
+extern "C" fn wrap_cancel_func(baton: *mut std::ffi::c_void) -> *mut subversion_sys::svn_error_t {
+    let baton = unsafe { &*(baton as *const CallbackBaton) };
+    match baton.cancel_func.as_ref().map_or(Ok(()), |f| f()) {
+        Ok(()) => std::ptr::null_mut(),
+        Err(e) => unsafe { e.into_raw() },
+    }
+}
+
+/// Wrapper for client string callbacks
+extern "C" fn wrap_client_string_func(
+    baton: *mut std::ffi::c_void,
+    name: *mut *const std::ffi::c_char,
+    pool: *mut apr_sys::apr_pool_t,
+) -> *mut subversion_sys::svn_error_t {
+    let baton = unsafe { &*(baton as *const CallbackBaton) };
+    let client_string = baton
+        .client_string_func
+        .as_ref()
+        .map(|f| f().and_then(|s| Ok(std::ffi::CString::new(s)?)))
+        .transpose();
+    match client_string {
+        Ok(client_string) => {
+            unsafe {
+                *name = client_string.map_or(std::ptr::null(), |s| {
+                    apr_sys::apr_pstrdup(pool, s.as_ptr()) as *const _
+                });
+            }
+            std::ptr::null_mut()
+        }
+        Err(e) => unsafe { e.into_raw() },
     }
 }
 
@@ -5159,6 +5206,68 @@ mod tests {
         unsafe {
             assert!((*callbacks.ptr).cancel_func.is_some());
         }
+    }
+
+    /// Open a session to a server that hangs up after the client introduced
+    /// itself, and return what the client sent and the resulting error.
+    fn open_and_capture(callbacks: &mut Callbacks) -> (std::io::Result<String>, Error<'static>) {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("svn://{}/repo", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .write_all(b"( success ( 2 2 ( ) ( edit-pipeline svndiff1 ) ) ) ")
+                .unwrap();
+            let mut buf = [0; 4096];
+            let n = stream.read(&mut buf)?;
+            Ok(String::from_utf8(buf[..n].to_vec()).unwrap())
+        });
+        let err = Session::open(&url, None, Some(callbacks), None)
+            .err()
+            .unwrap();
+        (server.join().unwrap(), err)
+    }
+
+    #[test]
+    fn test_client_string_func() {
+        let mut callbacks = Callbacks::new().unwrap();
+        callbacks.set_cancel_func(|| Ok(()));
+        callbacks.set_client_string_func(|| Ok("my-client/1.0".to_string()));
+
+        let (greeting, _err) = open_and_capture(&mut callbacks);
+        assert!(greeting.unwrap().contains("my-client/1.0"));
+    }
+
+    #[test]
+    fn test_client_string_func_error() {
+        let mut callbacks = Callbacks::new().unwrap();
+        callbacks.set_client_string_func(|| Err(Error::from_message("no client string")));
+
+        let (_greeting, err) = open_and_capture(&mut callbacks);
+        assert!(err.full_message().contains("no client string"));
+    }
+
+    #[test]
+    fn test_cancel_func_with_client_string_func() {
+        let (_temp_dir, url, _repo) = create_test_repo();
+        let mut callbacks = Callbacks::new().unwrap();
+        callbacks.set_client_string_func(|| Ok("my-client/1.0".to_string()));
+        callbacks.set_cancel_func(|| Err(Error::from_message("cancelled")));
+
+        let (mut session, _, _) = Session::open(&url, None, Some(&mut callbacks), None).unwrap();
+        let err = session
+            .get_log(
+                &[""],
+                Revnum(0),
+                Revnum(0),
+                &GetLogOptions::default(),
+                &mut |_| Ok(()),
+            )
+            .err()
+            .unwrap();
+        assert_eq!(err.message(), Some("cancelled"));
     }
 
     #[test]
