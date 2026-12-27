@@ -411,7 +411,7 @@ impl<'a> Session<'a> {
         let mut redirect_url = std::ptr::null();
         let pool = Pool::new();
         let mut session = std::ptr::null_mut();
-        let uuid = uuid.map(|uuid| std::ffi::CString::new(uuid).unwrap());
+        let uuid = uuid.map(std::ffi::CString::new).transpose()?;
 
         // Create default callbacks if none provided - SVN requires valid callbacks
         let mut owned_callbacks = None;
@@ -431,11 +431,7 @@ impl<'a> Session<'a> {
                 &mut corrected_url,
                 &mut redirect_url,
                 url.as_ptr(),
-                if let Some(uuid) = uuid {
-                    uuid.as_ptr()
-                } else {
-                    std::ptr::null()
-                },
+                uuid.as_ref().map_or(std::ptr::null(), |uuid| uuid.as_ptr()),
                 callbacks_ptr,
                 callback_baton,
                 if let Some(config) = config.as_mut() {
@@ -2937,6 +2933,34 @@ mod tests {
     fn test_callbacks_creation() {
         let callbacks = Callbacks::new().unwrap();
         assert!(!callbacks.ptr.is_null());
+    }
+
+    #[test]
+    fn test_open_matching_uuid() {
+        let (_temp_dir, url, _repo) = create_test_repo();
+        let (mut session, _, _) = Session::open(&url, None, None, None).unwrap();
+        let uuid = session.get_uuid().unwrap();
+
+        let (mut session, _, _) = Session::open(&url, Some(&uuid), None, None).unwrap();
+        assert_eq!(session.get_uuid().unwrap(), uuid);
+    }
+
+    #[test]
+    fn test_open_mismatched_uuid() {
+        let (_temp_dir, url, _repo) = create_test_repo();
+        let uuid = "00000000-0000-0000-0000-000000000000";
+
+        let err = Session::open(&url, Some(uuid), None, None).err().unwrap();
+        assert_eq!(
+            err.raw_apr_err(),
+            subversion_sys::svn_errno_t_SVN_ERR_RA_UUID_MISMATCH as i32
+        );
+    }
+
+    #[test]
+    fn test_open_invalid_uuid() {
+        let (_temp_dir, url, _repo) = create_test_repo();
+        assert!(Session::open(&url, Some("a\0b"), None, None).is_err());
     }
 
     #[test]
