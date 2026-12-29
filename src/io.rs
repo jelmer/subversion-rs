@@ -671,7 +671,11 @@ impl Stream {
     pub fn read_full(&mut self, buf: &mut [u8]) -> Result<usize, Error<'static>> {
         let mut len = buf.len();
         let err = unsafe {
-            subversion_sys::svn_stream_read_full(self.ptr, buf.as_mut_ptr() as *mut i8, &mut len)
+            subversion_sys::svn_stream_read_full(
+                self.ptr,
+                buf.as_mut_ptr() as *mut std::ffi::c_char,
+                &mut len,
+            )
         };
         Error::from_raw(err)?;
         Ok(len)
@@ -693,7 +697,11 @@ impl Stream {
     pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error<'static>> {
         let mut len = buf.len();
         let err = unsafe {
-            subversion_sys::svn_stream_read(self.ptr, buf.as_mut_ptr() as *mut i8, &mut len)
+            subversion_sys::svn_stream_read(
+                self.ptr,
+                buf.as_mut_ptr() as *mut std::ffi::c_char,
+                &mut len,
+            )
         };
         Error::from_raw(err)?;
         Ok(len)
@@ -703,7 +711,11 @@ impl Stream {
     pub fn write(&mut self, buf: &[u8]) -> Result<(), Error<'static>> {
         let mut len = buf.len();
         let err = unsafe {
-            subversion_sys::svn_stream_write(self.ptr, buf.as_ptr() as *const i8, &mut len)
+            subversion_sys::svn_stream_write(
+                self.ptr,
+                buf.as_ptr() as *const std::ffi::c_char,
+                &mut len,
+            )
         };
         Error::from_raw(err)?;
         Ok(())
@@ -929,7 +941,7 @@ impl From<&[u8]> for Stream {
         // Create a proper svn_string in the pool
         let svn_str = unsafe {
             subversion_sys::svn_string_ncreate(
-                bytes.as_ptr() as *const i8,
+                bytes.as_ptr() as *const std::ffi::c_char,
                 bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -983,7 +995,7 @@ pub fn wrap_write(write: &mut dyn std::io::Write) -> Result<Stream, Error<'stati
 
     extern "C" fn write_fn(
         baton: *mut std::ffi::c_void,
-        buffer: *const i8,
+        buffer: *const std::ffi::c_char,
         len: *mut usize,
     ) -> *mut subversion_sys::svn_error_t {
         let write = unsafe { Box::from_raw(baton as *mut &mut dyn std::io::Write) };

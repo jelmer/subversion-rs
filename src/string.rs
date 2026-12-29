@@ -20,7 +20,7 @@ impl<'pool> BStr<'pool> {
     pub fn from_bytes(data: &[u8], pool: &'pool apr::Pool<'pool>) -> Self {
         let ptr = unsafe {
             subversion_sys::svn_string_ncreate(
-                data.as_ptr() as *const i8,
+                data.as_ptr() as *const std::ffi::c_char,
                 data.len(),
                 pool.as_mut_ptr(),
             )

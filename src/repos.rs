@@ -739,8 +739,10 @@ impl Repos {
             .iter()
             .map(|c| std::ffi::CString::new(*c).unwrap())
             .collect::<Vec<_>>();
-        let mut capabilities_array =
-            apr::tables::TypedArray::<*const i8>::new(&pool, capabilities.len() as i32);
+        let mut capabilities_array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &pool,
+            capabilities.len() as i32,
+        );
         for cap in capabilities.iter() {
             capabilities_array.push(cap.as_ptr());
         }
@@ -1255,7 +1257,7 @@ impl Repos {
         extern "C" fn wrap_authz_read_func(
             allowed: *mut i32,
             root: *mut subversion_sys::svn_fs_root_t,
-            path: *const i8,
+            path: *const std::ffi::c_char,
             baton: *mut std::ffi::c_void,
             pool: *mut apr_sys::apr_pool_t,
         ) -> *mut subversion_sys::svn_error_t {
@@ -2166,7 +2168,8 @@ pub fn freeze(
         .map(|p| std::ffi::CString::new(*p).unwrap())
         .collect::<Vec<_>>();
     let pool = apr::Pool::new();
-    let mut paths_array = apr::tables::TypedArray::<*const i8>::new(&pool, paths.len() as i32);
+    let mut paths_array =
+        apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, paths.len() as i32);
     for path in paths.iter() {
         paths_array.push(path.as_ptr());
     }
@@ -2228,7 +2231,7 @@ impl<'a> Notify<'a> {
 extern "C" fn wrap_filter_func(
     include: *mut i32,
     root: *mut subversion_sys::svn_fs_root_t,
-    path: *const i8,
+    path: *const std::ffi::c_char,
     baton: *mut std::ffi::c_void,
     pool: *mut apr_sys::apr_pool_t,
 ) -> *mut subversion_sys::svn_error_t {
@@ -2998,7 +3001,7 @@ impl Repos {
             required: subversion_sys::svn_repos_authz_access_t,
             allowed: *mut i32,
             root: *mut subversion_sys::svn_fs_root_t,
-            path: *const i8,
+            path: *const std::ffi::c_char,
             baton: *mut std::ffi::c_void,
             pool: *mut apr_sys::apr_pool_t,
         ) -> *mut subversion_sys::svn_error_t {
@@ -3196,7 +3199,7 @@ impl Repos {
         extern "C" fn wrap_authz_read_func(
             allowed: *mut i32,
             root: *mut subversion_sys::svn_fs_root_t,
-            path: *const i8,
+            path: *const std::ffi::c_char,
             baton: *mut std::ffi::c_void,
             pool: *mut apr_sys::apr_pool_t,
         ) -> *mut subversion_sys::svn_error_t {
@@ -3879,7 +3882,7 @@ impl Repos {
                     apr_sys::apr_hash_this(hi, &mut key_ptr, std::ptr::null_mut(), &mut val_ptr);
                     if !key_ptr.is_null() && !val_ptr.is_null() {
                         let rev = *(key_ptr as *const subversion_sys::svn_revnum_t);
-                        let path = std::ffi::CStr::from_ptr(val_ptr as *const i8)
+                        let path = std::ffi::CStr::from_ptr(val_ptr as *const std::ffi::c_char)
                             .to_string_lossy()
                             .into_owned();
                         result.insert(Revnum(rev), path);
@@ -3905,8 +3908,8 @@ impl Repos {
         let path_cstr = std::ffi::CString::new(path)?;
 
         let mut committed_rev: subversion_sys::svn_revnum_t = -1;
-        let mut committed_date: *const i8 = std::ptr::null();
-        let mut last_author: *const i8 = std::ptr::null();
+        let mut committed_date: *const std::ffi::c_char = std::ptr::null();
+        let mut last_author: *const std::ffi::c_char = std::ptr::null();
 
         let err = unsafe {
             subversion_sys::svn_repos_get_committed_info(

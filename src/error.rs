@@ -669,7 +669,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"I/O error\0".as_ptr() as *const i8,
+                b"I/O error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let io_err = Error {
@@ -683,7 +683,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_AUTHN_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Auth error\0".as_ptr() as *const i8,
+                b"Auth error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let auth_err = Error {
@@ -697,7 +697,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_AUTHZ_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Authz error\0".as_ptr() as *const i8,
+                b"Authz error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let authz_err = Error {
@@ -711,7 +711,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_WC_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"WC error\0".as_ptr() as *const i8,
+                b"WC error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let wc_err = Error {
@@ -725,7 +725,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_REPOS_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Repos error\0".as_ptr() as *const i8,
+                b"Repos error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let repos_err = Error {
@@ -739,7 +739,7 @@ mod tests {
             subversion_sys::svn_error_create(
                 SVN_ERR_MISC_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Misc error\0".as_ptr() as *const i8,
+                b"Misc error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let misc_err = Error {
@@ -763,11 +763,11 @@ mod tests {
             let err = svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Test error\0".as_ptr() as *const i8,
+                b"Test error\0".as_ptr() as *const std::ffi::c_char,
             );
             // SVN errors typically have file/line information set by internal macros
             // We simulate this by setting them directly using a static string
-            (*err).file = TEST_FILE.as_ptr() as *const i8;
+            (*err).file = TEST_FILE.as_ptr() as *const std::ffi::c_char;
             (*err).line = 42;
             err
         };
@@ -801,7 +801,7 @@ mod tests {
                 svn_error_create(
                     code as i32,
                     std::ptr::null_mut(),
-                    b"Test\0".as_ptr() as *const i8,
+                    b"Test\0".as_ptr() as *const std::ffi::c_char,
                 )
             };
             Error {
@@ -1143,7 +1143,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Specific error message\0".as_ptr() as *const i8,
+                b"Specific error message\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let err = Error {
@@ -1171,7 +1171,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Error without child\0".as_ptr() as *const i8,
+                b"Error without child\0".as_ptr() as *const std::ffi::c_char,
             )
         };
 
@@ -1199,7 +1199,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Test error\0".as_ptr() as *const i8,
+                b"Test error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let err = Error {
@@ -1213,7 +1213,7 @@ mod tests {
             svn_error_create(
                 (SVN_ERR_CLIENT_CATEGORY_START + 100) as i32,
                 std::ptr::null_mut(),
-                b"Different error\0".as_ptr() as *const i8,
+                b"Different error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
         let different_err = Error {
@@ -1248,7 +1248,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Child error\0".as_ptr() as *const i8,
+                b"Child error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
 
@@ -1256,7 +1256,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_CLIENT_CATEGORY_START as i32,
                 child_err_ptr,
-                b"Parent error\0".as_ptr() as *const i8,
+                b"Parent error\0".as_ptr() as *const std::ffi::c_char,
             )
         };
 
@@ -1317,7 +1317,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Test\0".as_ptr() as *const i8,
+                b"Test\0".as_ptr() as *const std::ffi::c_char,
             )
         };
 
@@ -1344,7 +1344,7 @@ mod tests {
             svn_error_create(
                 SVN_ERR_IO_CATEGORY_START as i32,
                 std::ptr::null_mut(),
-                b"Test\0".as_ptr() as *const i8,
+                b"Test\0".as_ptr() as *const std::ffi::c_char,
             )
         };
 
@@ -1447,7 +1447,7 @@ mod tests {
                 svn_error_create(
                     code as i32,
                     std::ptr::null_mut(),
-                    b"Test\0".as_ptr() as *const i8,
+                    b"Test\0".as_ptr() as *const std::ffi::c_char,
                 )
             };
             Error {

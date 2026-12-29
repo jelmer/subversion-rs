@@ -61,7 +61,7 @@ pub fn parse_certificate_der(der_data: &[u8]) -> Result<CertificateInfo, Error<'
     let err = unsafe {
         subversion_sys::svn_x509_parse_cert(
             &mut certinfo,
-            der_data.as_ptr() as *const i8,
+            der_data.as_ptr() as *const std::ffi::c_char,
             der_data.len() as apr_sys::apr_size_t,
             pool.as_mut_ptr(),
             pool.as_mut_ptr(),
@@ -133,7 +133,7 @@ pub fn parse_certificate_der(der_data: &[u8]) -> Result<CertificateInfo, Error<'
             let arr = &*(hostnames as *const apr_sys::apr_array_header_t);
             let mut names = Vec::new();
             for i in 0..arr.nelts {
-                let ptr = *(arr.elts as *const *const i8).offset(i as isize);
+                let ptr = *(arr.elts as *const *const std::ffi::c_char).offset(i as isize);
                 if !ptr.is_null() {
                     if let Ok(s) = std::ffi::CStr::from_ptr(ptr).to_str() {
                         names.push(s.to_string());

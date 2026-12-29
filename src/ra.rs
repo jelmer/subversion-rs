@@ -3389,7 +3389,7 @@ mod tests {
             // (*fr_raw).predecessor_count = 0;
             (*fr_raw).copyfrom_path = std::ptr::null();
             (*fr_raw).copyfrom_rev = -1; // SVN_INVALID_REVNUM
-            (*fr_raw).action = b'A' as i8;
+            (*fr_raw).action = b'A' as std::ffi::c_char;
             (*fr_raw).text_mod = 1;
             (*fr_raw).prop_mod = 1;
             // (*fr_raw).created_path = apr::strings::pstrdup_raw("/test", &pool).unwrap() as *const _; // Field doesn't exist
