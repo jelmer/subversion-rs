@@ -74,7 +74,7 @@ pub fn read(
             // Get the key as a string
             let key_bytes = if key_len < 0 {
                 // Null-terminated string
-                std::ffi::CStr::from_ptr(key_ptr as *const i8).to_bytes()
+                std::ffi::CStr::from_ptr(key_ptr as *const std::ffi::c_char).to_bytes()
             } else {
                 std::slice::from_raw_parts(key_ptr as *const u8, key_len as usize)
             };
@@ -125,7 +125,7 @@ pub fn write(
         let value_bytes = value.as_bytes();
         let svn_string = unsafe {
             subversion_sys::svn_string_ncreate(
-                value_bytes.as_ptr() as *const i8,
+                value_bytes.as_ptr() as *const std::ffi::c_char,
                 value_bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -208,7 +208,7 @@ pub fn read_incremental(
             // Get the key as a string
             let key_bytes = if key_len < 0 {
                 // Null-terminated string
-                std::ffi::CStr::from_ptr(key_ptr as *const i8).to_bytes()
+                std::ffi::CStr::from_ptr(key_ptr as *const std::ffi::c_char).to_bytes()
             } else {
                 std::slice::from_raw_parts(key_ptr as *const u8, key_len as usize)
             };
@@ -261,7 +261,7 @@ pub fn write_incremental(
         let value_bytes = value.as_bytes();
         let svn_string = unsafe {
             subversion_sys::svn_string_ncreate(
-                value_bytes.as_ptr() as *const i8,
+                value_bytes.as_ptr() as *const std::ffi::c_char,
                 value_bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -285,7 +285,7 @@ pub fn write_incremental(
         let value_bytes = value.as_bytes();
         let svn_string = unsafe {
             subversion_sys::svn_string_ncreate(
-                value_bytes.as_ptr() as *const i8,
+                value_bytes.as_ptr() as *const std::ffi::c_char,
                 value_bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -344,7 +344,7 @@ where
         let value_bytes = value.as_bytes();
         let svn_string = unsafe {
             subversion_sys::svn_string_ncreate(
-                value_bytes.as_ptr() as *const i8,
+                value_bytes.as_ptr() as *const std::ffi::c_char,
                 value_bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -368,7 +368,7 @@ where
         let value_bytes = value.as_bytes();
         let svn_string = unsafe {
             subversion_sys::svn_string_ncreate(
-                value_bytes.as_ptr() as *const i8,
+                value_bytes.as_ptr() as *const std::ffi::c_char,
                 value_bytes.len(),
                 pool.as_mut_ptr(),
             )
@@ -398,7 +398,7 @@ where
         // Convert key to string
         let key_str = if klen < 0 {
             // Null-terminated string
-            let key_cstr = unsafe { std::ffi::CStr::from_ptr(key as *const i8) };
+            let key_cstr = unsafe { std::ffi::CStr::from_ptr(key as *const std::ffi::c_char) };
             key_cstr.to_string_lossy().into_owned()
         } else {
             // String with known length
@@ -439,7 +439,8 @@ where
 /// Creates a hash table using the provided keys, with all values set to empty strings.
 pub fn from_cstring_keys(keys: &[&str]) -> Result<HashMap<String, String>, Error<'static>> {
     let pool = apr::Pool::new();
-    let mut keys_array = apr::tables::TypedArray::<*const i8>::new(&pool, keys.len() as i32);
+    let mut keys_array =
+        apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, keys.len() as i32);
 
     let key_cstrings: Vec<std::ffi::CString> = keys
         .iter()

@@ -2161,7 +2161,7 @@ mod svn_string_helpers {
     pub fn svn_string_ncreate(data: &[u8], pool: &apr::Pool) -> *mut svn_string_t {
         unsafe {
             subversion_sys::svn_string_ncreate(
-                data.as_ptr() as *const i8,
+                data.as_ptr() as *const std::ffi::c_char,
                 data.len(),
                 pool.as_mut_ptr(),
             )

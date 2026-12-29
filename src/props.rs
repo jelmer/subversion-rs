@@ -144,7 +144,7 @@ impl<'a> PropHash<'a> {
                 let key_ptr = apr_sys::apr_pstrdup(pool.as_mut_ptr(), key_cstr.as_ptr());
 
                 let svn_string = subversion_sys::svn_string_ncreate(
-                    value.as_ptr() as *const i8,
+                    value.as_ptr() as *const std::ffi::c_char,
                     value.len(),
                     pool.as_mut_ptr(),
                 );

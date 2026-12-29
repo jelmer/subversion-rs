@@ -156,7 +156,7 @@ impl FsPath {
     }
 
     /// Get the path as a C string pointer for FFI.
-    pub fn as_ptr(&self) -> *const i8 {
+    pub fn as_ptr(&self) -> *const std::ffi::c_char {
         self.path.as_ptr()
     }
 
@@ -2586,7 +2586,7 @@ impl<'fs> Root<'fs> {
 
         unsafe {
             let mut copy_root: *mut subversion_sys::svn_fs_root_t = std::ptr::null_mut();
-            let mut copy_path: *const i8 = std::ptr::null();
+            let mut copy_path: *const std::ffi::c_char = std::ptr::null();
 
             let err = subversion_sys::svn_fs_closest_copy(
                 &mut copy_root,

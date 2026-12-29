@@ -89,7 +89,7 @@ pub fn version() -> Version {
 extern "C" fn wrap_filter_callback(
     baton: *mut std::ffi::c_void,
     filtered: *mut subversion_sys::svn_boolean_t,
-    local_abspath: *const i8,
+    local_abspath: *const std::ffi::c_char,
     dirent: *const subversion_sys::svn_io_dirent2_t,
     _pool: *mut apr_sys::apr_pool_t,
 ) -> *mut svn_error_t {
@@ -112,7 +112,7 @@ extern "C" fn wrap_filter_callback(
 
 extern "C" fn wrap_status_func(
     baton: *mut std::ffi::c_void,
-    path: *const i8,
+    path: *const std::ffi::c_char,
     status: *const subversion_sys::svn_client_status_t,
     pool: *mut apr_sys::apr_pool_t,
 ) -> *mut subversion_sys::svn_error_t {
@@ -207,7 +207,7 @@ extern "C" fn log_msg_trampoline(
 
 extern "C" fn wrap_proplist_receiver2(
     baton: *mut std::ffi::c_void,
-    path: *const i8,
+    path: *const std::ffi::c_char,
     props: *mut apr::hash::apr_hash_t,
     inherited_props: *mut apr::tables::apr_array_header_t,
     scratch_pool: *mut apr_sys::apr_pool_t,
@@ -509,7 +509,7 @@ impl std::ops::Deref for OwnedWcInfo {
 
 extern "C" fn wrap_info_receiver2(
     baton: *mut std::ffi::c_void,
-    abspath_or_url: *const i8,
+    abspath_or_url: *const std::ffi::c_char,
     info: *const subversion_sys::svn_client_info2_t,
     _scatch_pool: *mut apr_sys::apr_pool_t,
 ) -> *mut subversion_sys::svn_error_t {
@@ -537,7 +537,7 @@ unsafe extern "C" fn blame_receiver_wrapper(
     rev_props: *mut apr_sys::apr_hash_t,
     merged_revision: subversion_sys::svn_revnum_t,
     merged_rev_props: *mut apr_sys::apr_hash_t,
-    merged_path: *const i8,
+    merged_path: *const std::ffi::c_char,
     line: *const subversion_sys::svn_string_t,
     local_change: subversion_sys::svn_boolean_t,
     _pool: *mut apr_sys::apr_pool_t,
@@ -3070,7 +3070,7 @@ impl Context {
                     .collect::<Vec<_>>()
             });
             let changelists = changelists.as_ref().map(|cl| {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
                 for item in cl.iter() {
                     array.push(item.as_ptr());
                 }
@@ -3702,7 +3702,8 @@ impl Context {
                 &mut targets,
                 os.as_mut_ptr(),
                 {
-                    let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, 10);
+                    let mut array =
+                        apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, 10);
                     for s in known_targets {
                         array.push(s.as_ptr());
                     }
@@ -3714,10 +3715,11 @@ impl Context {
             )
         };
         Error::from_raw(err)?;
-        let targets = unsafe { apr::tables::TypedArray::<*const i8>::from_ptr(targets) };
+        let targets =
+            unsafe { apr::tables::TypedArray::<*const std::ffi::c_char>::from_ptr(targets) };
         Ok(targets
             .iter()
-            .map(|s| unsafe { std::ffi::CStr::from_ptr(*s as *const i8) })
+            .map(|s| unsafe { std::ffi::CStr::from_ptr(*s as *const std::ffi::c_char) })
             .map(|s| s.to_str().unwrap().to_owned())
             .collect::<Vec<_>>())
     }
@@ -3898,7 +3900,8 @@ impl Context {
                 .iter()
                 .map(|s| std::ffi::CString::new(*s).unwrap())
                 .collect::<Vec<_>>();
-            let mut targets_array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+            let mut targets_array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
             for target in targets.iter() {
                 targets_array.push(target.as_ptr());
             }
@@ -3924,7 +3927,8 @@ impl Context {
                 .iter()
                 .map(|s| std::ffi::CString::new(*s).unwrap())
                 .collect::<Vec<_>>();
-            let mut targets_array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+            let mut targets_array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
             for target in targets.iter() {
                 targets_array.push(target.as_ptr());
             }
@@ -3947,7 +3951,7 @@ impl Context {
         path: impl AsCanonicalDirent,
     ) -> Result<std::path::PathBuf, Error<'static>> {
         let path = path.as_canonical_dirent()?;
-        let mut wc_root: *const i8 = std::ptr::null();
+        let mut wc_root: *const std::ffi::c_char = std::ptr::null();
         with_tmp_pool(|tmp_pool| unsafe {
             let path_cstr = crate::dirent::to_absolute_cstring(path)?;
             let err = subversion_sys::svn_client_get_wc_root(
@@ -3996,7 +4000,7 @@ impl Context {
         let path = path.as_canonical_uri()?;
 
         with_tmp_pool(|pool| unsafe {
-            let mut url: *const i8 = std::ptr::null();
+            let mut url: *const std::ffi::c_char = std::ptr::null();
             let path_cstr = std::ffi::CString::new(path.as_str())?;
 
             let err = subversion_sys::svn_client_url_from_path2(
@@ -4018,8 +4022,8 @@ impl Context {
     ) -> Result<(String, String), Error<'static>> {
         let path_or_url = crate::dirent::canonicalize_path_or_url(path_or_url).unwrap();
         with_tmp_pool(|pool| unsafe {
-            let mut repos_root: *const i8 = std::ptr::null();
-            let mut repos_uuid: *const i8 = std::ptr::null();
+            let mut repos_root: *const std::ffi::c_char = std::ptr::null();
+            let mut repos_uuid: *const std::ffi::c_char = std::ptr::null();
             let err = subversion_sys::svn_client_get_repos_root(
                 &mut repos_root,
                 &mut repos_uuid,
@@ -4088,7 +4092,7 @@ impl Context {
                     .collect::<Vec<_>>()
             });
             let changelists = changelists.as_ref().map(|cl| {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
                 for item in cl.iter() {
                     array.push(item.as_ptr());
                 }
@@ -4143,7 +4147,8 @@ impl Context {
                     .collect();
 
                 // Create APR array of diff options for parsing
-                let mut diff_opts_array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+                let mut diff_opts_array =
+                    apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
                 for opt in diff_options_cstrings.iter() {
                     diff_opts_array.push(opt.as_ptr());
                 }
@@ -4315,7 +4320,7 @@ impl Context {
                 .iter()
                 .map(|p| crate::dirent::canonicalize_path_or_url(p).unwrap())
                 .collect();
-            let mut paths_array = apr::tables::TypedArray::<*const i8>::new(pool, 0);
+            let mut paths_array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 0);
             for path in paths_c.iter() {
                 paths_array.push(path.as_ptr());
             }
@@ -4379,7 +4384,10 @@ impl Context {
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -4462,7 +4470,10 @@ impl Context {
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -4570,14 +4581,18 @@ impl Context {
             let target_c = crate::dirent::canonicalize_path_or_url(target).unwrap();
 
             // propset_local expects an array of targets
-            let mut targets_array = apr::tables::TypedArray::<*const i8>::new(pool, 0);
+            let mut targets_array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 0);
             targets_array.push(target_c.as_ptr());
 
             let propval_ptr = propval.map(|val| crate::svn_string_ncreate(val, pool));
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -4690,7 +4705,7 @@ impl Context {
             let target_c = crate::dirent::canonicalize_path_or_url(target).unwrap();
 
             let changelists = options.changelists.map(|cl| {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, 0);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 0);
                 for item in cl.iter() {
                     let item_c = std::ffi::CString::new(*item).unwrap();
                     array.push(item_c.as_ptr());
@@ -4700,7 +4715,7 @@ impl Context {
 
             extern "C" fn proplist_receiver(
                 baton: *mut std::ffi::c_void,
-                path: *const i8,
+                path: *const std::ffi::c_char,
                 props: *mut apr_sys::apr_hash_t,
                 _inherited_props: *mut apr_sys::apr_array_header_t,
                 _scratch_pool: *mut apr_sys::apr_pool_t,
@@ -4768,7 +4783,8 @@ impl Context {
                 .iter()
                 .map(|o| std::ffi::CString::new(o.as_str()).unwrap())
                 .collect();
-            let mut diff_options_array = apr::tables::TypedArray::<*const i8>::new(pool, 0);
+            let mut diff_options_array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 0);
             for opt in diff_options_c.iter() {
                 diff_options_array.push(opt.as_ptr());
             }
@@ -4779,7 +4795,10 @@ impl Context {
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -4863,7 +4882,8 @@ impl Context {
                     .collect();
 
                 // Create APR array of diff options for parsing
-                let mut diff_opts_array = apr::tables::TypedArray::<*const i8>::new(pool, 10);
+                let mut diff_opts_array =
+                    apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 10);
                 for opt in diff_options_cstrings.iter() {
                     diff_opts_array.push(opt.as_ptr());
                 }
@@ -4890,7 +4910,10 @@ impl Context {
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -4958,7 +4981,10 @@ impl Context {
 
             // Build changelists array if provided
             let (changelists_array, _list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -5027,7 +5053,10 @@ impl Context {
 
             // Convert changelists if provided
             let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, lists.len() as i32);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool,
+                    lists.len() as i32,
+                );
                 let cstrings: Vec<_> = lists
                     .iter()
                     .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -5107,25 +5136,27 @@ impl Context {
                 .unwrap_or_default();
 
             let patterns = if !pattern_cstrings.is_empty() {
-                let mut array = apr::tables::TypedArray::<*const i8>::new(pool, 0);
+                let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, 0);
                 for pattern_c in pattern_cstrings.iter() {
                     array.push(pattern_c.as_ptr());
                 }
                 Some(array)
             } else if options.patterns.is_some() {
-                Some(apr::tables::TypedArray::<*const i8>::new(pool, 0))
+                Some(apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                    pool, 0,
+                ))
             } else {
                 None
             };
 
             extern "C" fn list_receiver(
                 baton: *mut std::ffi::c_void,
-                path: *const i8,
+                path: *const std::ffi::c_char,
                 dirent: *const subversion_sys::svn_dirent_t,
                 lock: *const subversion_sys::svn_lock_t,
-                _abs_path: *const i8,
-                _external_parent_url: *const i8,
-                _external_target: *const i8,
+                _abs_path: *const std::ffi::c_char,
+                _external_parent_url: *const std::ffi::c_char,
+                _external_target: *const std::ffi::c_char,
                 scratch_pool: *mut apr_sys::apr_pool_t,
             ) -> *mut subversion_sys::svn_error_t {
                 let list_func = unsafe {
@@ -6117,7 +6148,8 @@ impl Context {
         let pool = Pool::new();
 
         // Convert paths to APR array
-        let mut paths_array = apr::tables::TypedArray::<*const i8>::new(&pool, paths.len() as i32);
+        let mut paths_array =
+            apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, paths.len() as i32);
         let path_cstrings: Vec<_> = paths
             .iter()
             .map(|p| crate::dirent::canonicalize_path_or_url(p).unwrap())
@@ -6128,7 +6160,8 @@ impl Context {
 
         // Convert changelists if provided
         let (changelists_array, list_cstrings) = if let Some(lists) = &options.changelists {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, lists.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, lists.len() as i32);
             let cstrings: Vec<_> = lists
                 .iter()
                 .map(|l| std::ffi::CString::new(l.as_str()).unwrap())
@@ -6200,7 +6233,7 @@ impl Context {
 
         // Convert targets to APR array
         let mut targets_array =
-            apr::tables::TypedArray::<*const i8>::new(&pool, targets.len() as i32);
+            apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, targets.len() as i32);
         let target_cstrings: Vec<_> = targets
             .iter()
             .map(|t| crate::dirent::canonicalize_path_or_url(t).unwrap())
@@ -6211,7 +6244,8 @@ impl Context {
 
         // Convert changelists if provided
         let changelists_array = if let Some(lists) = changelists {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, lists.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, lists.len() as i32);
             let list_cstrings: Vec<_> = lists
                 .iter()
                 .map(|l| std::ffi::CString::new(*l).unwrap())
@@ -6252,7 +6286,7 @@ impl Context {
 
         // Convert targets to APR array
         let mut targets_array =
-            apr::tables::TypedArray::<*const i8>::new(&pool, targets.len() as i32);
+            apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, targets.len() as i32);
         let target_cstrings: Vec<_> = targets
             .iter()
             .map(|t| crate::dirent::canonicalize_path_or_url(t).unwrap())
@@ -6263,7 +6297,8 @@ impl Context {
 
         // Convert changelists if provided
         let changelists_array = if let Some(lists) = changelists {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, lists.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, lists.len() as i32);
             let list_cstrings: Vec<_> = lists
                 .iter()
                 .map(|l| std::ffi::CString::new(*l).unwrap())
@@ -6316,7 +6351,10 @@ impl Context {
             .unwrap_or_default();
 
         let changelists_array = if changelists.is_some() {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, cstrings.len() as i32);
+            let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+                &pool,
+                cstrings.len() as i32,
+            );
             for cstring in &cstrings {
                 array.push(cstring.as_ptr());
             }
@@ -6363,7 +6401,8 @@ impl Context {
 
         // Convert merge_options to APR array if provided
         let merge_opts_array = options.merge_options.as_ref().map(|opts| {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, opts.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, opts.len() as i32);
             let cstrings: Vec<_> = opts
                 .iter()
                 .map(|opt| std::ffi::CString::new(opt.as_str()).unwrap())
@@ -6450,7 +6489,8 @@ impl Context {
 
         // Convert merge_options to APR array if provided
         let merge_opts_array = options.merge_options.as_ref().map(|opts| {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, opts.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, opts.len() as i32);
             let cstrings: Vec<_> = opts
                 .iter()
                 .map(|opt| std::ffi::CString::new(opt.as_str()).unwrap())
@@ -6523,7 +6563,8 @@ impl Context {
 
         // Convert merge_options to APR array if provided
         let merge_opts_array = options.merge_options.as_ref().map(|opts| {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(&pool, opts.len() as i32);
+            let mut array =
+                apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, opts.len() as i32);
             let cstrings: Vec<_> = opts
                 .iter()
                 .map(|opt| std::ffi::CString::new(opt.as_str()).unwrap())
@@ -6632,15 +6673,15 @@ impl Context {
         let target_rev: subversion_sys::svn_opt_revision_t = (*target_revision).into();
 
         let mut needs_reintegration: i32 = 0;
-        let mut yca_url: *const i8 = std::ptr::null();
+        let mut yca_url: *const std::ffi::c_char = std::ptr::null();
         let mut yca_rev: subversion_sys::svn_revnum_t = 0;
-        let mut base_url: *const i8 = std::ptr::null();
+        let mut base_url: *const std::ffi::c_char = std::ptr::null();
         let mut base_rev: subversion_sys::svn_revnum_t = 0;
-        let mut right_url: *const i8 = std::ptr::null();
+        let mut right_url: *const std::ffi::c_char = std::ptr::null();
         let mut right_rev: subversion_sys::svn_revnum_t = 0;
-        let mut target_url: *const i8 = std::ptr::null();
+        let mut target_url: *const std::ffi::c_char = std::ptr::null();
         let mut target_rev_out: subversion_sys::svn_revnum_t = 0;
-        let mut repos_root_url: *const i8 = std::ptr::null();
+        let mut repos_root_url: *const std::ffi::c_char = std::ptr::null();
 
         let err = unsafe {
             subversion_sys::svn_client_get_merging_summary(
@@ -6735,7 +6776,7 @@ impl Context {
 
         // Convert source paths to APR array
         let mut src_paths_array =
-            apr::tables::TypedArray::<*const i8>::new(&pool, src_paths.len() as i32);
+            apr::tables::TypedArray::<*const std::ffi::c_char>::new(&pool, src_paths.len() as i32);
         let src_cstrings: Vec<_> = src_paths
             .iter()
             .map(|p| crate::dirent::canonicalize_path_or_url(p).unwrap())
@@ -6837,9 +6878,9 @@ impl Context {
         extern "C" fn c_patch_callback(
             baton: *mut std::ffi::c_void,
             filtered: *mut i32,
-            canon_path: *const i8,
-            patch_abspath: *const i8,
-            reject_abspath: *const i8,
+            canon_path: *const std::ffi::c_char,
+            patch_abspath: *const std::ffi::c_char,
+            reject_abspath: *const std::ffi::c_char,
             _pool: *mut apr_sys::apr_pool_t,
         ) -> *mut subversion_sys::svn_error_t {
             unsafe {
@@ -7573,7 +7614,7 @@ impl Conflict {
     /// Gets the description of a property conflict.
     pub fn prop_get_description(&mut self) -> Result<String, Error<'static>> {
         let pool = apr::pool::Pool::new();
-        let mut description: *const i8 = std::ptr::null_mut();
+        let mut description: *const std::ffi::c_char = std::ptr::null_mut();
         let err = unsafe {
             subversion_sys::svn_client_conflict_prop_get_description(
                 &mut description,
@@ -7799,8 +7840,8 @@ impl Conflict {
     /// Get repository root URL and UUID
     pub fn get_repos_info(&self) -> Result<(Option<String>, Option<String>), Error<'_>> {
         let pool = apr::pool::Pool::new();
-        let mut repos_root_url: *const i8 = std::ptr::null();
-        let mut repos_uuid: *const i8 = std::ptr::null();
+        let mut repos_root_url: *const std::ffi::c_char = std::ptr::null();
+        let mut repos_uuid: *const std::ffi::c_char = std::ptr::null();
 
         unsafe {
             let err = subversion_sys::svn_client_conflict_get_repos_info(
@@ -7953,8 +7994,8 @@ impl Conflict {
         ctx: &mut Context,
     ) -> Result<(String, String), Error<'static>> {
         let pool = apr::pool::Pool::new();
-        let mut incoming_desc: *const i8 = std::ptr::null();
-        let mut local_desc: *const i8 = std::ptr::null();
+        let mut incoming_desc: *const std::ffi::c_char = std::ptr::null();
+        let mut local_desc: *const std::ffi::c_char = std::ptr::null();
 
         unsafe {
             let err = subversion_sys::svn_client_conflict_tree_get_description(
@@ -8009,7 +8050,7 @@ impl Conflict {
         &self,
     ) -> Result<(Option<String>, crate::Revnum, crate::NodeKind), Error<'_>> {
         let pool = apr::pool::Pool::new();
-        let mut repos_relpath: *const i8 = std::ptr::null();
+        let mut repos_relpath: *const std::ffi::c_char = std::ptr::null();
         let mut revision: subversion_sys::svn_revnum_t = -1;
         let mut node_kind: subversion_sys::svn_node_kind_t = 0;
 
@@ -8046,7 +8087,7 @@ impl Conflict {
         &self,
     ) -> Result<(Option<String>, crate::Revnum, crate::NodeKind), Error<'_>> {
         let pool = apr::pool::Pool::new();
-        let mut repos_relpath: *const i8 = std::ptr::null();
+        let mut repos_relpath: *const std::ffi::c_char = std::ptr::null();
         let mut revision: subversion_sys::svn_revnum_t = -1;
         let mut node_kind: subversion_sys::svn_node_kind_t = 0;
 
@@ -8129,10 +8170,10 @@ impl Conflict {
         Error<'_>,
     > {
         let pool = apr::pool::Pool::new();
-        let mut base: *const i8 = std::ptr::null();
-        let mut working: *const i8 = std::ptr::null();
-        let mut incoming_old: *const i8 = std::ptr::null();
-        let mut incoming_new: *const i8 = std::ptr::null();
+        let mut base: *const std::ffi::c_char = std::ptr::null();
+        let mut working: *const std::ffi::c_char = std::ptr::null();
+        let mut incoming_old: *const std::ffi::c_char = std::ptr::null();
+        let mut incoming_new: *const std::ffi::c_char = std::ptr::null();
 
         unsafe {
             let err = subversion_sys::svn_client_conflict_text_get_contents(
@@ -8146,7 +8187,7 @@ impl Conflict {
             );
             svn_result(err)?;
 
-            let to_opt_string = |ptr: *const i8| {
+            let to_opt_string = |ptr: *const std::ffi::c_char| {
                 if ptr.is_null() {
                     None
                 } else {
@@ -8267,7 +8308,7 @@ impl ConflictOption {
         unsafe {
             let svn_string = merged_propval.map(|val| {
                 subversion_sys::svn_string_ncreate(
-                    val.as_ptr() as *const i8,
+                    val.as_ptr() as *const std::ffi::c_char,
                     val.len(),
                     pool.as_mut_ptr(),
                 )

@@ -1580,7 +1580,7 @@ pub fn get_update_editor4<'a>(
     let preserved_exts_apr = if preserved_exts_cstrs.is_empty() {
         std::ptr::null()
     } else {
-        let mut arr = apr::tables::TypedArray::<*const i8>::new(
+        let mut arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
             &result_pool,
             preserved_exts_cstrs.len() as i32,
         );
@@ -2140,7 +2140,7 @@ pub fn match_ignore_list(path: &str, patterns: &[&str]) -> Result<bool, crate::E
 
         // Create APR array of patterns
         let mut patterns_array =
-            apr::tables::TypedArray::<*const i8>::new(pool, patterns.len() as i32);
+            apr::tables::TypedArray::<*const std::ffi::c_char>::new(pool, patterns.len() as i32);
         for pattern_cstr in &pattern_cstrs {
             patterns_array.push(pattern_cstr.as_ptr());
         }
@@ -2161,8 +2161,8 @@ pub fn match_ignore_list(path: &str, patterns: &[&str]) -> Result<bool, crate::E
 /// Get the actual target for a path (anchor/target split)
 pub fn get_actual_target(path: &std::path::Path) -> Result<(String, String), crate::Error<'_>> {
     let path_cstr = crate::dirent::to_absolute_cstring(path)?;
-    let mut anchor: *const i8 = std::ptr::null();
-    let mut target: *const i8 = std::ptr::null();
+    let mut anchor: *const std::ffi::c_char = std::ptr::null();
+    let mut target: *const std::ffi::c_char = std::ptr::null();
 
     with_tmp_pool(|pool| -> Result<(), crate::Error> {
         let mut ctx = std::ptr::null_mut();
@@ -2262,7 +2262,7 @@ pub fn get_pristine_copy_path(
     path: &std::path::Path,
 ) -> Result<std::path::PathBuf, crate::Error<'_>> {
     let path_cstr = crate::dirent::to_absolute_cstring(path)?;
-    let mut pristine_path: *const i8 = std::ptr::null();
+    let mut pristine_path: *const std::ffi::c_char = std::ptr::null();
 
     let pristine_path_str = with_tmp_pool(|pool| -> Result<String, crate::Error> {
         let err = unsafe {
@@ -2292,8 +2292,8 @@ impl Context {
     /// Get the actual target for a path using this working copy context
     pub fn get_actual_target(&mut self, path: &str) -> Result<(String, String), crate::Error<'_>> {
         let path_cstr = crate::dirent::to_absolute_cstring(path)?;
-        let mut anchor: *const i8 = std::ptr::null();
-        let mut target: *const i8 = std::ptr::null();
+        let mut anchor: *const std::ffi::c_char = std::ptr::null();
+        let mut target: *const std::ffi::c_char = std::ptr::null();
 
         let pool = apr::Pool::new();
         let err = unsafe {
@@ -3054,7 +3054,7 @@ impl Context {
         let preserved_exts_apr = if preserved_exts_cstrs.is_empty() {
             std::ptr::null()
         } else {
-            let mut arr = apr::tables::TypedArray::<*const i8>::new(
+            let mut arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
                 &result_pool,
                 preserved_exts_cstrs.len() as i32,
             );
@@ -3423,7 +3423,7 @@ impl Context {
             .unwrap_or_default();
 
         let changelist_array = if changelist_filter.is_some() {
-            let mut array = apr::tables::TypedArray::<*const i8>::new(
+            let mut array = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
                 &scratch_pool,
                 changelist_cstrings.len() as i32,
             );
@@ -3767,8 +3767,10 @@ impl Context {
             .iter()
             .map(|cl| std::ffi::CString::new(cl.as_str()).expect("changelist is valid UTF-8"))
             .collect();
-        let mut changelist_arr =
-            apr::tables::TypedArray::<*const i8>::new(&scratch_pool, changelist_cstrs.len() as i32);
+        let mut changelist_arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &scratch_pool,
+            changelist_cstrs.len() as i32,
+        );
         for s in &changelist_cstrs {
             changelist_arr.push(s.as_ptr());
         }
@@ -3876,8 +3878,10 @@ impl Context {
             .iter()
             .map(|s| std::ffi::CString::new(s.as_str()).expect("merge option valid UTF-8"))
             .collect();
-        let mut merge_opts_typed =
-            apr::tables::TypedArray::<*const i8>::new(&scratch_pool, merge_opt_cstrs.len() as i32);
+        let mut merge_opts_typed = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &scratch_pool,
+            merge_opt_cstrs.len() as i32,
+        );
         for s in &merge_opt_cstrs {
             merge_opts_typed.push(s.as_ptr());
         }
@@ -4085,8 +4089,10 @@ impl Context {
             .iter()
             .map(|cl| std::ffi::CString::new(cl.as_str()).expect("changelist is valid UTF-8"))
             .collect();
-        let mut changelist_arr =
-            apr::tables::TypedArray::<*const i8>::new(&scratch_pool, changelist_cstrs.len() as i32);
+        let mut changelist_arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &scratch_pool,
+            changelist_cstrs.len() as i32,
+        );
         for s in &changelist_cstrs {
             changelist_arr.push(s.as_ptr());
         }
@@ -4187,8 +4193,10 @@ impl Context {
             .iter()
             .map(|s| std::ffi::CString::new(s.as_str()).expect("filter name must be valid UTF-8"))
             .collect();
-        let mut filter_arr =
-            apr::tables::TypedArray::<*const i8>::new(&scratch_pool, filter_cstrs.len() as i32);
+        let mut filter_arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &scratch_pool,
+            filter_cstrs.len() as i32,
+        );
         for s in &filter_cstrs {
             filter_arr.push(s.as_ptr());
         }
@@ -4241,8 +4249,10 @@ impl Context {
             .iter()
             .map(|s| std::ffi::CString::new(s.as_str()).expect("filter name must be valid UTF-8"))
             .collect();
-        let mut filter_arr =
-            apr::tables::TypedArray::<*const i8>::new(&scratch_pool, filter_cstrs.len() as i32);
+        let mut filter_arr = apr::tables::TypedArray::<*const std::ffi::c_char>::new(
+            &scratch_pool,
+            filter_cstrs.len() as i32,
+        );
         for s in &filter_cstrs {
             filter_arr.push(s.as_ptr());
         }
@@ -4679,7 +4689,7 @@ extern "C" fn wrap_conflict_func(
 /// Wrapper for external update callbacks
 extern "C" fn wrap_external_func(
     baton: *mut std::ffi::c_void,
-    local_abspath: *const i8,
+    local_abspath: *const std::ffi::c_char,
     old_val: *const subversion_sys::svn_string_t,
     new_val: *const subversion_sys::svn_string_t,
     depth: subversion_sys::svn_depth_t,
@@ -4754,8 +4764,8 @@ pub(crate) extern "C" fn wrap_notify_func(
 extern "C" fn wrap_fetch_dirents_func(
     baton: *mut std::ffi::c_void,
     dirents: *mut *mut apr_sys::apr_hash_t,
-    repos_root_url: *const i8,
-    repos_relpath: *const i8,
+    repos_root_url: *const std::ffi::c_char,
+    repos_relpath: *const std::ffi::c_char,
     result_pool: *mut apr_sys::apr_pool_t,
     _scratch_pool: *mut apr_sys::apr_pool_t,
 ) -> *mut subversion_sys::svn_error_t {

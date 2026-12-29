@@ -1020,8 +1020,8 @@ impl TxDeltaWindow {
             let mut tlen = target.len() as apr_sys::apr_size_t;
             subversion_sys::svn_txdelta_apply_instructions(
                 self.ptr,
-                source.as_ptr() as *mut i8,
-                target.as_mut_ptr() as *mut i8,
+                source.as_ptr() as *mut std::ffi::c_char,
+                target.as_mut_ptr() as *mut std::ffi::c_char,
                 &mut tlen,
             );
         }
@@ -1658,7 +1658,7 @@ pub unsafe fn send_string(
 
     let svn_string = unsafe {
         subversion_sys::svn_string_ncreate(
-            string.as_ptr() as *const i8,
+            string.as_ptr() as *const std::ffi::c_char,
             string.len(),
             pool.as_mut_ptr(),
         )
@@ -2111,14 +2111,14 @@ where
         apr_sys::apr_array_make(
             pool.as_mut_ptr(),
             paths.len() as i32,
-            std::mem::size_of::<*const i8>() as i32,
+            std::mem::size_of::<*const std::ffi::c_char>() as i32,
         )
     };
 
     for path in paths {
         let path_cstr = std::ffi::CString::new(*path)?;
         unsafe {
-            let elt = apr_sys::apr_array_push(paths_array) as *mut *const i8;
+            let elt = apr_sys::apr_array_push(paths_array) as *mut *const std::ffi::c_char;
             *elt = apr_sys::apr_pstrdup(pool.as_mut_ptr(), path_cstr.as_ptr());
         }
     }
@@ -2138,7 +2138,7 @@ where
         dir_baton: *mut *mut std::ffi::c_void,
         parent_baton: *mut std::ffi::c_void,
         callback_baton: *mut std::ffi::c_void,
-        path: *const i8,
+        path: *const std::ffi::c_char,
         _pool: *mut apr_sys::apr_pool_t,
     ) -> *mut subversion_sys::svn_error_t {
         unsafe {

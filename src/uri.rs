@@ -132,8 +132,8 @@ pub fn dirname(uri: &str) -> Result<String, crate::Error<'_>> {
 pub fn split(uri: &str) -> Result<(String, String), crate::Error<'_>> {
     with_tmp_pool(|pool| unsafe {
         let uri_cstr = std::ffi::CString::new(uri)?;
-        let mut dirname: *const i8 = std::ptr::null();
-        let mut basename: *const i8 = std::ptr::null();
+        let mut dirname: *const std::ffi::c_char = std::ptr::null();
+        let mut basename: *const std::ffi::c_char = std::ptr::null();
 
         subversion_sys::svn_uri_split(
             &mut dirname,
